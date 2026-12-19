@@ -179,7 +179,7 @@ do
 				    ;;
 			esac; shift
 			suppressedMatchedArg=()
-			args+=(--piece-modifier-exec sed -i "/${separatorPattern//\//\\/}/d" -- "${EACHSPLIT_MODIFIER_MARKER:-{\}}" "${EACHSPLIT_MODIFIER_END:-;}")
+			args+=(--piece-modifier-exec sed -i "/${separatorPattern//\//\\/}/d" -- "${EACHSPLIT_MODIFIER_MARKER:-{\}}" "${EACHSPLIT_MODIFIER_END-;}")
 			parameter split
 			;;
 	--?(*-)exec)	renamedArg="${1/#--section-/--piece-}"; shift; delegateUnderstand "$renamedArg" "$@"
