@@ -8,7 +8,7 @@ printShortUsage()
 {
     # Note: short followed by long option; if the user knows the short one, she can
     # skim the long one.
-    printf 'Usage: %q %s\n' "$(basename "$1")" "-c|--command \"COMMANDLINE\" [-c ...] | --exec SIMPLECOMMAND [...] ${PAGERIZE_EXEC_END} [--exec ...] | [--] SIMPLECOMMAND [...] [-?|-h|--help]"
+    printf 'Usage: %q %s\n' "$(basename "$1")" "[-1|--stdout|-2|--stderr] -c|--command \"COMMANDLINE\" [-c ...] | --exec SIMPLECOMMAND [...] ${PAGERIZE_EXEC_END} [--exec ...] | [--] SIMPLECOMMAND [...] [-?|-h|--help]"
 }
 printUsage()
 {
@@ -22,12 +22,17 @@ printLongUsage()
     # This is the long "man page" when launched with the help argument.
     # It is printed to stdout to allow paging with 'more'.
     cat <<HELPDESCRIPTION
-Execute COMMAND with its output piped to the pager if output is to a terminal.
+Execute COMMAND with (all of) its output piped to the pager if output is to a
+terminal.
 HELPDESCRIPTION
     echo
     printShortUsage "$1"
     echo
     cat <<HELPTEXT
+    --stdout|-1		Only use the pager for standard output; errors bypass
+			it.
+    --stderr|-2		Only use the pager for error output; regular output
+			bypasses it.
     --command|-c CMD	Execute CMD as a command-line.
     --exec CMD [...] ${PAGERIZE_EXEC_END}	Execute CMD; all following arguments are taken to be
 			arguments to the CMD until an argument consisting of
@@ -35,11 +40,15 @@ HELPDESCRIPTION
 HELPTEXT
 }
 
+redirectPrefix='2>&1'
+redirectSuffix=
 commands=
 while [ $# -ne 0 ]
 do
     case "$1" in
 	--help|-h|-\?)	shift; printLongUsage "$0"; exit 0;;
+	--stdout|-1)	shift; redirectPrefix='';;
+	--stderr|-2)	shift; redirectPrefix='3>&1 1>&2 2>&3 3>&-'; redirectSuffix='3>&1 1>&2 2>&3 3>&-';;
 	--command|-c)	shift; commands+="${commands:+ $PAGERIZE_COMMAND_JOINER }$1"; shift;;
 	--exec)		shift
 			cmd=
@@ -74,6 +83,13 @@ if [ -z "$commands" ]; then
     exit 2
 fi >&2
 
-typeset -a pager=("${PAGER:-less}" --RAW-CONTROL-CHARS); [ -t 1 ] || pager=()
-eval "$commands" \
-    "${pager:+|}" '"${pager[@]}"'
+typeset -a pager=("${PAGER:-less}" --RAW-CONTROL-CHARS)
+if [ ! -t 1 ]; then
+    redirectPrefix=
+    redirectSuffix=
+    pager=()
+fi
+
+eval "{ $commands; } $redirectPrefix" \
+    "${pager:+|}" '"${pager[@]}"' \
+    "$redirectSuffix"
